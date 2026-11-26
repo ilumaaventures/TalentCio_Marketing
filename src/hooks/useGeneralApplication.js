@@ -3,12 +3,15 @@ import { useApplicantAuth } from '../context/ApplicantAuthContext';
 import { submitGeneralApplication } from '../api/generalApplicationApi';
 import applicantApi from '../api/applicantApi';
 import { parsePhoneNumber, validatePhoneNumber } from '../utils/countries';
+import { normalizeCandidateName } from '../utils/nameFormatter';
 
 const INITIAL_FORM = {
   desiredPosition: '',
   candidateName: '',
   email: '',
   mobile: '',
+  location: '',
+  nationality: '',
   currentCompany: '',
   totalExperienceYears: '',
   currentCTC: '',
@@ -37,7 +40,7 @@ export default function useGeneralApplication(defaultPosition = '') {
   // Auto-fill logged in applicant profile info & lock email
   useEffect(() => {
     if (isLoggedIn && applicant) {
-      const fullName = [applicant.firstName, applicant.lastName].filter(Boolean).join(' ');
+      const fullName = normalizeCandidateName([applicant.firstName, applicant.lastName].filter(Boolean).join(' '));
       setFormData((prev) => ({
         ...prev,
         candidateName: prev.candidateName || fullName,
@@ -195,6 +198,8 @@ export default function useGeneralApplication(defaultPosition = '') {
       data.append('mobile', formData.mobile.trim());
 
       if (formData.currentCompany) data.append('currentCompany', formData.currentCompany.trim());
+      if (formData.location) data.append('location', formData.location.trim());
+      if (formData.nationality) data.append('nationality', formData.nationality.trim());
       if (formData.totalExperienceYears) data.append('totalExperienceYears', formData.totalExperienceYears);
       if (formData.currentCTC) data.append('currentCTC', formData.currentCTC);
       if (formData.expectedCTC) data.append('expectedCTC', formData.expectedCTC);
