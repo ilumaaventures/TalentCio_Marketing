@@ -93,10 +93,10 @@ const normalizeCommaList = (value, maxItems = null) => {
 
 export default function ApplicantProfile() {
   const location = useLocation();
-  const { applicant, setApplicantProfile } = useApplicantAuth();
-  const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState(null);
-  const [completion, setCompletion] = useState(null);
+  const { applicant, profileCompletion, profileLoaded, setApplicantProfile } = useApplicantAuth();
+  const [loading, setLoading] = useState(() => !(profileLoaded && applicant));
+  const [profile, setProfile] = useState(() => (profileLoaded && applicant ? applicant : null));
+  const [completion, setCompletion] = useState(() => (profileLoaded ? profileCompletion : null));
   const [savedSection, setSavedSection] = useState('');
 
   const [basicForm, setBasicForm] = useState(buildBasicForm(null));
@@ -115,6 +115,14 @@ export default function ApplicantProfile() {
   const milestoneRef = useRef(0);
 
   useEffect(() => {
+    if (profileLoaded && applicant) {
+      setProfile(applicant);
+      setCompletion(profileCompletion);
+      milestoneRef.current = profileCompletion?.score || 0;
+      setLoading(false);
+      return undefined;
+    }
+
     let ignore = false;
 
     applicantApi.get('/profile')
@@ -140,7 +148,7 @@ export default function ApplicantProfile() {
     return () => {
       ignore = true;
     };
-  }, [setApplicantProfile]);
+  }, [profileLoaded, applicant, profileCompletion, setApplicantProfile]);
 
   useEffect(() => {
     if (!profile) return;

@@ -58,12 +58,13 @@ export default function JobDetail() {
 
   useEffect(() => {
     let isActive = true;
+    const controller = new AbortController();
 
     const fetchJob = async () => {
       try {
         setLoading(true);
         setError('');
-        const response = await api.get(`/public/jobs/${id}`);
+        const response = await api.get(`/public/jobs/${id}`, { signal: controller.signal });
 
         if (!isActive) {
           return;
@@ -71,7 +72,7 @@ export default function JobDetail() {
 
         setJob(response.data.job);
       } catch (fetchError) {
-        if (!isActive) {
+        if (!isActive || fetchError.code === 'ERR_CANCELED' || fetchError.name === 'AbortError' || fetchError.name === 'CanceledError') {
           return;
         }
 
@@ -87,36 +88,39 @@ export default function JobDetail() {
 
     return () => {
       isActive = false;
+      controller.abort();
     };
   }, [id]);
 
   useEffect(() => {
     let ignore = false;
 
-    if (!isLoggedIn || !job?._id) {
+    if (!isLoggedIn || !id) {
       setAlreadyApplied(false);
       return undefined;
     }
 
-    applicantApi.get('/my-applications')
+    const controller = new AbortController();
+    applicantApi.get('/my-applications', { signal: controller.signal })
       .then((response) => {
         if (!ignore) {
           const hasApplied = (response.data.applications || []).some(
-            (application) => application.hiringRequestId?._id === job._id
+            (application) => (application.hiringRequestId?._id || application.hiringRequestId) === id
           );
           setAlreadyApplied(hasApplied);
         }
       })
       .catch(() => {
-        if (!ignore) {
+        if (!ignore && !controller.signal.aborted) {
           setAlreadyApplied(false);
         }
       });
 
     return () => {
       ignore = true;
+      controller.abort();
     };
-  }, [isLoggedIn, job?._id]);
+  }, [isLoggedIn, id]);
 
   if (loading) {
     return (
