@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import useGeneralApplication from '../../hooks/useGeneralApplication';
 import CountryPhoneInput from '../common/CountryPhoneInput';
+import ExperienceGapSection from '../common/ExperienceGapSection';
+import { normalizeCandidateName } from '../../utils/nameFormatter';
 
 export default function GeneralApplicationForm({ 
   defaultPosition = '', 
@@ -40,6 +42,12 @@ export default function GeneralApplicationForm({
     applicant,
     isLoggedIn,
     alreadyAppliedWarning,
+    experienceEntries,
+    detectedGaps,
+    gapExplanations,
+    experienceErrors,
+    handleExperienceEntriesChange,
+    handleGapExplanationChange,
     handleChange,
     handleMobileChange,
     handleFileChange,
@@ -232,6 +240,12 @@ export default function GeneralApplicationForm({
                 name="candidateName"
                 value={formData.candidateName}
                 onChange={handleChange}
+                onBlur={(e) => {
+                  const formatted = normalizeCandidateName(e.target.value);
+                  if (formatted !== e.target.value) {
+                    handleChange({ target: { name: 'candidateName', value: formatted } });
+                  }
+                }}
                 placeholder="e.g. Sarthak Sinha"
                 className={`w-full rounded-xl border bg-white pl-10 pr-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 transition ${
                   errors.candidateName
@@ -310,6 +324,48 @@ export default function GeneralApplicationForm({
                 value={formData.currentCompany}
                 onChange={handleChange}
                 placeholder="e.g. Acme Corp / TechCorp"
+                className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-[#ea7c00] focus:outline-none focus:ring-2 focus:ring-[#ea7c00]/20 transition"
+              />
+            </div>
+          </div>
+
+          {/* Location */}
+          <div>
+            <label htmlFor="location" className="block text-xs font-semibold text-slate-700">
+              Location
+            </label>
+            <div className="relative mt-1.5">
+              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                <MapPin size={15} />
+              </div>
+              <input
+                type="text"
+                id="location"
+                name="location"
+                value={formData.location}
+                onChange={handleChange}
+                placeholder="e.g. Bengaluru, India"
+                className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-[#ea7c00] focus:outline-none focus:ring-2 focus:ring-[#ea7c00]/20 transition"
+              />
+            </div>
+          </div>
+
+          {/* Nationality */}
+          <div>
+            <label htmlFor="nationality" className="block text-xs font-semibold text-slate-700">
+              Nationality
+            </label>
+            <div className="relative mt-1.5">
+              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
+                <User size={15} />
+              </div>
+              <input
+                type="text"
+                id="nationality"
+                name="nationality"
+                value={formData.nationality}
+                onChange={handleChange}
+                placeholder="e.g. Indian"
                 className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 py-2.5 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-[#ea7c00] focus:outline-none focus:ring-2 focus:ring-[#ea7c00]/20 transition"
               />
             </div>
@@ -446,6 +502,16 @@ export default function GeneralApplicationForm({
           </div>
         </div>
       </div>
+
+      <ExperienceGapSection
+        entries={experienceEntries}
+        onChangeEntries={handleExperienceEntriesChange}
+        detectedGaps={detectedGaps}
+        gapExplanations={gapExplanations}
+        onChangeGapExplanation={handleGapExplanationChange}
+        itemErrors={experienceErrors.itemErrors}
+        gapErrors={experienceErrors.gapErrors}
+      />
 
       {/* SECTION 4: Resume Upload Dropzone */}
       <div className="space-y-2">

@@ -1,14 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useApplicantAuth } from '../context/ApplicantAuthContext';
 import { submitGeneralApplication } from '../api/generalApplicationApi';
 import applicantApi from '../api/applicantApi';
 import { parsePhoneNumber, validatePhoneNumber } from '../utils/countries';
+import { normalizeCandidateName } from '../utils/nameFormatter';
+import {
+  buildExperiencePayload,
+  calculateTotalExperienceYears,
+  detectExperienceGaps,
+  mapProfileExperienceToFormItems,
+  validateExperienceAndGaps
+} from '../utils/experienceGap';
 
 const INITIAL_FORM = {
   desiredPosition: '',
   candidateName: '',
   email: '',
   mobile: '',
+  location: '',
+  nationality: '',
   currentCompany: '',
   totalExperienceYears: '',
   currentCTC: '',
@@ -33,11 +43,16 @@ export default function useGeneralApplication(defaultPosition = '') {
   const [successMessage, setSuccessMessage] = useState(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [alreadyAppliedWarning, setAlreadyAppliedWarning] = useState(null);
+  const [experienceEntries, setExperienceEntries] = useState([]);
+  const [gapExplanations, setGapExplanations] = useState({});
+  const [experienceErrors, setExperienceErrors] = useState({ itemErrors: {}, gapErrors: {} });
+
+  const detectedGaps = useMemo(() => detectExperienceGaps(experienceEntries), [experienceEntries]);
 
   // Auto-fill logged in applicant profile info & lock email
   useEffect(() => {
     if (isLoggedIn && applicant) {
-      const fullName = [applicant.firstName, applicant.lastName].filter(Boolean).join(' ');
+      const fullName = normalizeCandidateName([applicant.firstName, applicant.lastName].filter(Boolean).join(' '));
       setFormData((prev) => ({
         ...prev,
         candidateName: prev.candidateName || fullName,
@@ -48,6 +63,9 @@ export default function useGeneralApplication(defaultPosition = '') {
         noticePeriod: prev.noticePeriod || (applicant.noticePeriod !== undefined ? String(applicant.noticePeriod) : ''),
         useProfileResume: Boolean(applicant.resumeUrl)
       }));
+      if (Array.isArray(applicant.workExperience) && applicant.workExperience.length > 0) {
+        setExperienceEntries((prev) => (prev.length === 0 ? mapProfileExperienceToFormItems(applicant.workExperience) : prev));
+      }
     } else {
       setFormData((prev) => ({ ...prev, email: '' }));
     }
@@ -171,8 +189,14 @@ export default function useGeneralApplication(defaultPosition = '') {
       newErrors.resume = 'Please attach your resume file.';
     }
 
+    const expValidation = validateExperienceAndGaps(experienceEntries, gapExplanations);
+    setExperienceErrors({
+      itemErrors: expValidation.itemErrors,
+      gapErrors: expValidation.gapErrors
+    });
+
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    return Object.keys(newErrors).length === 0 && expValidation.isValid;
   };
 
   const handleSubmit = async (e) => {
@@ -195,12 +219,19 @@ export default function useGeneralApplication(defaultPosition = '') {
       data.append('mobile', formData.mobile.trim());
 
       if (formData.currentCompany) data.append('currentCompany', formData.currentCompany.trim());
+      if (formData.location) data.append('location', formData.location.trim());
+      if (formData.nationality) data.append('nationality', formData.nationality.trim());
       if (formData.totalExperienceYears) data.append('totalExperienceYears', formData.totalExperienceYears);
       if (formData.currentCTC) data.append('currentCTC', formData.currentCTC);
       if (formData.expectedCTC) data.append('expectedCTC', formData.expectedCTC);
       if (formData.noticePeriod) data.append('noticePeriod', formData.noticePeriod);
       if (formData.preferredLocation) data.append('preferredLocation', formData.preferredLocation);
       if (formData.coverNote) data.append('coverNote', formData.coverNote);
+      if (experienceEntries.length > 0) {
+        const expPayload = buildExperiencePayload(experienceEntries, detectedGaps, gapExplanations);
+        data.append('workExperience', JSON.stringify(expPayload.workExperience));
+        data.append('experienceGaps', JSON.stringify(expPayload.experienceGaps));
+      }
 
       if (formData.useProfileResume && applicant?.resumeUrl) {
         data.append('useProfileResume', 'true');
@@ -240,6 +271,27 @@ export default function useGeneralApplication(defaultPosition = '') {
     setSuccessMessage(null);
     setIsSubmitted(false);
     setAlreadyAppliedWarning(null);
+    setExperienceEntries([]);
+    setGapExplanations({});
+    setExperienceErrors({ itemErrors: {}, gapErrors: {} });
+  };
+
+  const handleExperienceEntriesChange = (nextEntries) => {
+    setExperienceEntries(nextEntries);
+    const derivedYears = calculateTotalExperienceYears(nextEntries);
+    if (derivedYears) {
+      setFormData((prev) => ({ ...prev, totalExperienceYears: derivedYears }));
+    }
+  };
+
+  const handleGapExplanationChange = (gapKey, value) => {
+    setGapExplanations((prev) => ({ ...prev, [gapKey]: value }));
+    if (experienceErrors.gapErrors?.[gapKey]) {
+      setExperienceErrors((prev) => ({
+        ...prev,
+        gapErrors: { ...prev.gapErrors, [gapKey]: undefined }
+      }));
+    }
   };
 
   return {
@@ -253,6 +305,12 @@ export default function useGeneralApplication(defaultPosition = '') {
     applicant,
     isLoggedIn,
     alreadyAppliedWarning,
+    experienceEntries,
+    detectedGaps,
+    gapExplanations,
+    experienceErrors,
+    handleExperienceEntriesChange,
+    handleGapExplanationChange,
     handleChange,
     handleMobileChange,
     handleFileChange,
