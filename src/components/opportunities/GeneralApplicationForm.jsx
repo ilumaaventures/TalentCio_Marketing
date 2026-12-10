@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import useGeneralApplication from '../../hooks/useGeneralApplication';
 import CountryPhoneInput from '../common/CountryPhoneInput';
+import ExperienceGapSection from '../common/ExperienceGapSection';
 import { normalizeCandidateName } from '../../utils/nameFormatter';
 
 export default function GeneralApplicationForm({ 
@@ -41,6 +42,12 @@ export default function GeneralApplicationForm({
     applicant,
     isLoggedIn,
     alreadyAppliedWarning,
+    experienceEntries,
+    detectedGaps,
+    gapExplanations,
+    experienceErrors,
+    handleExperienceEntriesChange,
+    handleGapExplanationChange,
     handleChange,
     handleMobileChange,
     handleFileChange,
@@ -495,6 +502,16 @@ export default function GeneralApplicationForm({
           </div>
         </div>
       </div>
+
+      <ExperienceGapSection
+        entries={experienceEntries}
+        onChangeEntries={handleExperienceEntriesChange}
+        detectedGaps={detectedGaps}
+        gapExplanations={gapExplanations}
+        onChangeGapExplanation={handleGapExplanationChange}
+        itemErrors={experienceErrors.itemErrors}
+        gapErrors={experienceErrors.gapErrors}
+      />
 
       {/* SECTION 4: Resume Upload Dropzone */}
       <div className="space-y-2">

@@ -9,8 +9,16 @@ import applicantApi from '../api/applicantApi';
 import { useApplicantAuth } from '../context/ApplicantAuthContext';
 import { trackEvent } from '../lib/analytics';
 import CountryPhoneInput from './common/CountryPhoneInput';
+import ExperienceGapSection from './common/ExperienceGapSection';
 import { parsePhoneNumber, validatePhoneNumber } from '../utils/countries';
 import { normalizeCandidateName } from '../utils/nameFormatter';
+import {
+  buildExperiencePayload,
+  calculateTotalExperienceYears,
+  detectExperienceGaps,
+  mapProfileExperienceToFormItems,
+  validateExperienceAndGaps
+} from '../utils/experienceGap';
 
 const allowedExtensions = ['pdf', 'doc', 'docx'];
 const normalizeEmail = (value) => value.trim().toLowerCase();
@@ -75,6 +83,11 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
   const [profileCompletion, setProfileCompletion] = useState(null);
   const [usingProfileResume, setUsingProfileResume] = useState(false);
   const [skillExperiences, setSkillExperiences] = useState({});
+  const [experienceEntries, setExperienceEntries] = useState([]);
+  const [gapExplanations, setGapExplanations] = useState({});
+  const [experienceErrors, setExperienceErrors] = useState({ itemErrors: {}, gapErrors: {} });
+
+  const detectedGaps = useMemo(() => detectExperienceGaps(experienceEntries), [experienceEntries]);
 
   const requiredSkillList = useMemo(() => extractMustHaveSkillList(mustHaveSkills), [mustHaveSkills]);
   const hasMustHaveSkills = requiredSkillList.length > 0;
@@ -98,6 +111,9 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
       setProfileCompletion(null);
       setUsingProfileResume(false);
       setSkillExperiences({});
+      setExperienceEntries([]);
+      setGapExplanations({});
+      setExperienceErrors({ itemErrors: {}, gapErrors: {} });
       return;
     }
 
@@ -167,6 +183,9 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
         coverNote: '',
         resume: null
       });
+      if (Array.isArray(profileData.workExperience) && profileData.workExperience.length > 0) {
+        setExperienceEntries(mapProfileExperienceToFormItems(profileData.workExperience));
+      }
       return;
     }
 
@@ -230,8 +249,14 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
       }
     }
 
+    const expValidation = validateExperienceAndGaps(experienceEntries, gapExplanations);
+    setExperienceErrors({
+      itemErrors: expValidation.itemErrors,
+      gapErrors: expValidation.gapErrors
+    });
+
     setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+    return Object.keys(nextErrors).length === 0 && expValidation.isValid;
   };
 
   const handleSubmit = async (event) => {
@@ -270,6 +295,11 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
         payload.append('mustHaveSkills', JSON.stringify(formattedSkills));
       }
       if (form.coverNote.trim()) payload.append('coverNote', form.coverNote.trim());
+      if (experienceEntries.length > 0) {
+        const expPayload = buildExperiencePayload(experienceEntries, detectedGaps, gapExplanations);
+        payload.append('workExperience', JSON.stringify(expPayload.workExperience));
+        payload.append('experienceGaps', JSON.stringify(expPayload.experienceGaps));
+      }
       if (usingProfileResume && profileData?.resumeUrl) {
         payload.append('useProfileResume', 'true');
         payload.append('profileResumeUrl', profileData.resumeUrl);
@@ -562,6 +592,32 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
                             placeholder="e.g. 11"
                           />
                         </div>
+                      </div>
+
+                      <div className="mt-5">
+                        <ExperienceGapSection
+                          entries={experienceEntries}
+                          onChangeEntries={(nextEntries) => {
+                            setExperienceEntries(nextEntries);
+                            const derivedYears = calculateTotalExperienceYears(nextEntries);
+                            if (derivedYears) {
+                              setForm((current) => ({ ...current, totalExperienceYears: derivedYears }));
+                            }
+                          }}
+                          detectedGaps={detectedGaps}
+                          gapExplanations={gapExplanations}
+                          onChangeGapExplanation={(gapKey, value) => {
+                            setGapExplanations((prev) => ({ ...prev, [gapKey]: value }));
+                            if (experienceErrors.gapErrors?.[gapKey]) {
+                              setExperienceErrors((prev) => ({
+                                ...prev,
+                                gapErrors: { ...prev.gapErrors, [gapKey]: undefined }
+                              }));
+                            }
+                          }}
+                          itemErrors={experienceErrors.itemErrors}
+                          gapErrors={experienceErrors.gapErrors}
+                        />
                       </div>
                     </div>
 
