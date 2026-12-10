@@ -30,7 +30,7 @@ export default function Footer() {
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,0.7fr))]">
           <div>
             <div className="py-1">
-              <img src="/dark-logo-full.png" alt="talentCIO" className="h-16 w-auto max-w-[430px] object-contain" />
+              <img src="/dark-logo-full.png" alt="talentCIO" loading="lazy" decoding="async" className="h-16 w-auto max-w-[430px] object-contain" />
             </div>
             <p className="mt-4 max-w-sm font-['Nunito_Sans'] text-sm leading-relaxed text-white/70">
               {BRAND_DESCRIPTION}

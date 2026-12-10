@@ -101,6 +101,8 @@ Line.prototype.draw = function draw() {
   ctx.closePath();
 };
 
+let rafId = null;
+
 function rebuildLines() {
   lines = [];
 
@@ -131,10 +133,13 @@ function onInitialPointer(event) {
 
   updatePointer(event);
   rebuildLines();
-  render();
+  if (!rafId && ctx?.running) {
+    render();
+  }
 }
 
 function render() {
+  rafId = null;
   if (!ctx?.running) {
     return;
   }
@@ -152,7 +157,7 @@ function render() {
   }
 
   ctx.frame += 1;
-  window.requestAnimationFrame(render);
+  rafId = window.requestAnimationFrame(render);
 }
 
 function resizeCanvas() {
@@ -170,6 +175,10 @@ function resizeCanvas() {
 }
 
 export function destroyCanvas() {
+  if (rafId) {
+    window.cancelAnimationFrame(rafId);
+    rafId = null;
+  }
   if (ctx) {
     ctx.running = false;
   }

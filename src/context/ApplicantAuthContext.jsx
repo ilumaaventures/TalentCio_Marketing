@@ -14,7 +14,12 @@ export function ApplicantAuthProvider({ children }) {
   });
   const [token, setToken] = useState(() => localStorage.getItem('applicant_token') || null);
   const [profileCompletion, setProfileCompletion] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('applicant_token')));
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [loading, setLoading] = useState(() => {
+    const hasToken = Boolean(localStorage.getItem('applicant_token'));
+    const hasCachedUser = Boolean(localStorage.getItem('applicant_user'));
+    return hasToken && !hasCachedUser;
+  });
 
   const persistApplicant = useCallback((applicantData) => {
     localStorage.setItem('applicant_user', JSON.stringify(applicantData));
@@ -25,6 +30,7 @@ export function ApplicantAuthProvider({ children }) {
     const response = await applicantApi.get('/profile');
     persistApplicant(response.data.applicant);
     setProfileCompletion(response.data.completion || null);
+    setProfileLoaded(true);
     return response.data;
   }, [persistApplicant]);
 
@@ -32,14 +38,14 @@ export function ApplicantAuthProvider({ children }) {
     if (!token) {
       setLoading(false);
       setProfileCompletion(null);
+      setProfileLoaded(false);
       return;
     }
 
     let ignore = false;
-    setLoading(true);
 
     refreshApplicantProfile()
-      .then((response) => {
+      .then(() => {
         if (ignore) {
           return;
         }
@@ -54,6 +60,7 @@ export function ApplicantAuthProvider({ children }) {
         setToken(null);
         setApplicant(null);
         setProfileCompletion(null);
+        setProfileLoaded(false);
       })
       .finally(() => {
         if (!ignore) {
@@ -78,6 +85,7 @@ export function ApplicantAuthProvider({ children }) {
     setToken(null);
     setApplicant(null);
     setProfileCompletion(null);
+    setProfileLoaded(false);
   }, []);
 
   const setApplicantProfile = useCallback((applicantData, completionData = null) => {
@@ -85,19 +93,21 @@ export function ApplicantAuthProvider({ children }) {
     if (completionData !== null) {
       setProfileCompletion(completionData);
     }
+    setProfileLoaded(true);
   }, [persistApplicant]);
 
   const value = useMemo(() => ({
     applicant,
     token,
     profileCompletion,
+    profileLoaded,
     loading,
     login,
     logout,
     refreshApplicantProfile,
     setApplicantProfile,
     isLoggedIn: Boolean(applicant)
-  }), [applicant, token, profileCompletion, loading, login, logout, refreshApplicantProfile, setApplicantProfile]);
+  }), [applicant, token, profileCompletion, profileLoaded, loading, login, logout, refreshApplicantProfile, setApplicantProfile]);
 
   return <ApplicantAuthContext.Provider value={value}>{children}</ApplicantAuthContext.Provider>;
 }

@@ -119,9 +119,7 @@ export default function Navbar() {
       }
 
       try {
-        const response = await api.get('/public/jobs', {
-          params: { page: 1, limit: 1 }
-        });
+        const response = await api.get('/public/jobs/count');
 
         if (!ignore) {
           clearPublicJobsApiMissing();

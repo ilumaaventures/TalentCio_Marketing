@@ -3,7 +3,7 @@ import api from '../api/axios';
 import { clearPublicJobsApiMissing, isPublicJobsApiMissing, markPublicJobsApiMissing } from '../api/publicCapabilities';
 import isPrerender from '../utils/isPrerender';
 
-const FILTER_DEBOUNCE_MS = 1500;
+const FILTER_DEBOUNCE_MS = 300;
 
 const defaultFilters = {
   search: '',
@@ -41,6 +41,7 @@ export default function useJobs(initialFilters = defaultFilters) {
 
   useEffect(() => {
     let isActive = true;
+    const controller = new AbortController();
 
     const fetchJobs = async () => {
       if (isPrerender()) {
@@ -66,9 +67,11 @@ export default function useJobs(initialFilters = defaultFilters) {
         setError('');
 
         const response = await api.get('/public/jobs', {
+          signal: controller.signal,
           params: {
             page,
             limit: 12,
+            view: 'card',
             search: debouncedSearch || undefined,
             location: filters.location || undefined,
             type: filters.type || undefined,
@@ -85,7 +88,12 @@ export default function useJobs(initialFilters = defaultFilters) {
         setTotal(response.data.total || 0);
         setTotalPages(response.data.totalPages || 1);
       } catch (fetchError) {
-        if (!isActive) {
+        if (
+          !isActive
+          || fetchError.code === 'ERR_CANCELED'
+          || fetchError.name === 'AbortError'
+          || fetchError.name === 'CanceledError'
+        ) {
           return;
         }
 
@@ -109,6 +117,7 @@ export default function useJobs(initialFilters = defaultFilters) {
 
     return () => {
       isActive = false;
+      controller.abort();
     };
   }, [page, filters.location, filters.type, debouncedDepartment, debouncedSearch]);
 

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 // import Assistant from './components/Assistant/Assistant';
@@ -7,28 +7,29 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ApplicantProtectedRoute from './components/ApplicantProtectedRoute';
 import { ApplicantAuthProvider } from './context/ApplicantAuthContext';
-import ApplicantLogin from './pages/ApplicantLogin';
-import ApplicantRegister from './pages/ApplicantRegister';
-import ApplicantProfile from './pages/ApplicantProfile';
-import CompanyLogin from './pages/CompanyLogin';
-import Home from './pages/Home';
-import Jobs from './pages/Jobs';
-import JobDetail from './pages/JobDetail';
-import DemoRequest from './pages/DemoRequest';
-import MyApplications from './pages/MyApplications';
-import Features from './pages/Features';
-import Pricing from './pages/Pricing';
-import About from './pages/About';
-import Contact from './pages/Contact';
-import Solutions from './pages/Solutions';
-import TalentSphere from './pages/TalentSphere';
-import Programs from './pages/Programs';
-import Industries from './pages/Industries';
-import Insights from './pages/Insights';
-import TermsOfService from './pages/TermsOfService';
-import PrivacyPolicy from './pages/DataPrivacyPage';
-import CookiesPolicy from './pages/CookiePreferencesPage';
 import { trackPageView } from './lib/analytics';
+
+const ApplicantLogin = lazy(() => import('./pages/ApplicantLogin'));
+const ApplicantRegister = lazy(() => import('./pages/ApplicantRegister'));
+const ApplicantProfile = lazy(() => import('./pages/ApplicantProfile'));
+const CompanyLogin = lazy(() => import('./pages/CompanyLogin'));
+const Home = lazy(() => import('./pages/Home'));
+const Jobs = lazy(() => import('./pages/Jobs'));
+const JobDetail = lazy(() => import('./pages/JobDetail'));
+const DemoRequest = lazy(() => import('./pages/DemoRequest'));
+const MyApplications = lazy(() => import('./pages/MyApplications'));
+const Features = lazy(() => import('./pages/Features'));
+const Pricing = lazy(() => import('./pages/Pricing'));
+const About = lazy(() => import('./pages/About'));
+const Contact = lazy(() => import('./pages/Contact'));
+const Solutions = lazy(() => import('./pages/Solutions'));
+const TalentSphere = lazy(() => import('./pages/TalentSphere'));
+const Programs = lazy(() => import('./pages/Programs'));
+const Industries = lazy(() => import('./pages/Industries'));
+const Insights = lazy(() => import('./pages/Insights'));
+const TermsOfService = lazy(() => import('./pages/TermsOfService'));
+const PrivacyPolicy = lazy(() => import('./pages/DataPrivacyPage'));
+const CookiesPolicy = lazy(() => import('./pages/CookiePreferencesPage'));
 
 function ScrollManager() {
   const location = useLocation();
@@ -83,7 +84,8 @@ function RoutedApp() {
       />
       <CookieConsentBanner />
       {!isCompanyLogin && <Navbar />}
-      <Routes>
+      <Suspense fallback={<div className="min-h-[60vh] bg-white" />}>
+        <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/features" element={<Features />} />
         <Route path="/pricing" element={<Pricing />} />
@@ -121,6 +123,7 @@ function RoutedApp() {
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
       {!isCompanyLogin && <Footer />}
       {/* <Assistant /> */}
     </>

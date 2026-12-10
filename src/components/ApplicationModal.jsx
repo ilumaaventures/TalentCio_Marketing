@@ -75,7 +75,7 @@ const buildInitialForm = (applicant) => ({
 
 export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, companyName, mustHaveSkills, alreadyApplied = false, onApplied }) {
   const location = useLocation();
-  const { applicant, token, isLoggedIn } = useApplicantAuth();
+  const { applicant, token, isLoggedIn, profileCompletion: contextCompletion, profileLoaded, setApplicantProfile } = useApplicantAuth();
   const [form, setForm] = useState(() => buildInitialForm(applicant));
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -138,6 +138,15 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
       return;
     }
 
+    if (profileLoaded && applicant) {
+      setProfileData(applicant);
+      setProfileCompletion(contextCompletion || null);
+      if (applicant?.resumeUrl) {
+        setUsingProfileResume(true);
+      }
+      return;
+    }
+
     let ignore = false;
     applicantApi.get('/profile')
       .then((response) => {
@@ -147,6 +156,7 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
 
         setProfileData(response.data.applicant);
         setProfileCompletion(response.data.completion || null);
+        setApplicantProfile(response.data.applicant, response.data.completion || null);
         if (response.data.applicant?.resumeUrl) {
           setUsingProfileResume(true);
         }
@@ -161,7 +171,7 @@ export default function ApplicationModal({ isOpen, onClose, jobId, jobTitle, com
     return () => {
       ignore = true;
     };
-  }, [isOpen, token]);
+  }, [isOpen, token, profileLoaded, applicant, contextCompletion, setApplicantProfile]);
 
   useEffect(() => {
     if (!isOpen) {
